@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# This harness creates content only against the dedicated CI loopback stack.
+test "${GITHUB_ACTIONS:-}" = true
+
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 tmp="$(mktemp -d)"
@@ -82,3 +85,26 @@ if (process.argv[3] !== "0" || stats.expected !== 3 || stats.unexpected || stats
 }
 console.log("3 required browser workflows passed against the isolated API and database.");
 JS
+
+# Exercise real MCP with newly minted, disposable credentials and real scope checks.
+mint_mcp_token() {
+  local scope="$1" destination="$2"
+  printf '{"name":"Release gate %s","scope":"%s"}' "$scope" "$scope" |
+    curl --silent --fail --max-time 10 --cookie "$tmp/cookies" --output "$destination" \
+      --header "Origin: $base" --header 'Content-Type: application/json' --data-binary @- "$base/api/admin/mcp/tokens"
+}
+mint_mcp_token read "$tmp/mcp-read.json"
+mint_mcp_token admin "$tmp/mcp-admin.json"
+read_token="$(jq -er '.token | strings | select(length > 0)' "$tmp/mcp-read.json")"
+admin_token="$(jq -er '.token | strings | select(length > 0)' "$tmp/mcp-admin.json")"
+revocation_id="$(jq -er '.id | strings | select(length > 0)' "$tmp/mcp-read.json")"
+(
+  cd apps/mcp
+  MCP_SMOKE_BASE_URL="$base" MCP_SMOKE_ORIGIN="$base" MCP_SMOKE_READ_TOKEN="$read_token" MCP_SMOKE_ADMIN_TOKEN="$admin_token" go run ./cmd/mcp-smoke
+)
+curl --silent --fail --max-time 10 --cookie "$tmp/cookies" --output /dev/null \
+  --header "Origin: $base" --request DELETE "$base/api/admin/mcp/tokens/$revocation_id"
+revoked="$(curl --silent --max-time 10 --output /dev/null --write-out '%{http_code}' \
+  --header "Origin: $base" --header "Authorization: Bearer $read_token" "$base/mcp")"
+test "$revoked" = 401
+printf '%s\n' 'MCP smoke verified read/admin scope and token revocation.'
