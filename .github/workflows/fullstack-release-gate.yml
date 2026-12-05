@@ -46,10 +46,15 @@ jobs:
           set -euo pipefail
           docker compose -f compose.dev.yml up -d --wait --wait-timeout 60 postgres
           for migration in db/migrations/[0-9]*.sql; do
-            grep -q '^-- +goose Up' "$migration"
-            grep -q '^-- +goose Down' "$migration"
-            sed '/^-- +goose Down/,$d' "$migration" | sed '/^-- +goose Up/d' |
-              docker compose -f compose.dev.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U portfolio -d portfolio
+            if [ "$migration" = db/migrations/00002_seed_initial_posts.sql ]; then
+              # This checked-in legacy seed is plain SQL, not a reversible migration.
+              cat "$migration"
+            elif grep -q '^-- +goose Up' "$migration" && grep -q '^-- +goose Down' "$migration"; then
+              sed '/^-- +goose Down/,$d' "$migration" | sed '/^-- +goose Up/d'
+            else
+              echo "Missing migration sections: $migration" >&2
+              exit 1
+            fi | docker compose -f compose.dev.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U portfolio -d portfolio
           done
       - name: Browser, admin and public publish flow
         run: bash scripts/ci/fullstack-browser.sh
