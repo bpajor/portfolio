@@ -80,6 +80,23 @@ test.describe("admin surface", () => {
     await expect(page).toHaveURL(/\/admin\/login/);
   });
 
+  test("keeps the admin navigation usable at narrow widths", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInByCookie(page);
+    await page.goto("/admin");
+
+    const navigation = page.getByRole("navigation", { name: "Administration" });
+    await expect(navigation.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("link", { name: "Skip to content" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    await navigation.getByRole("link", { name: "Posts", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/posts$/);
+    await expect(navigation.getByRole("link", { name: "Posts", exact: true })).toHaveAttribute("aria-current", "page");
+  });
+
   test("submits admin login to the API prefix exactly once", async ({ page }) => {
     await page.route("**/api/admin/auth/login", async (route) => {
       await route.fulfill({
