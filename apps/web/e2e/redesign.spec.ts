@@ -5,7 +5,6 @@ const reviewRoutes = [
   ["/projects", "Projects"],
   ["/projects/pol-elections-2023-rest-api", "Polish election results API"],
   ["/projects/pay-management-system", "Payment Management System"],
-  ["/projects/portfolio-platform", "About this site"],
   ["/about", "Experience"],
   ["/blog", "Engineering notes"],
   ["/blog/mcp-as-a-portfolio-interface", "MCP as a portfolio interface for AI agents"],

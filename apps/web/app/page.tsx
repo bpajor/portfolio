@@ -11,7 +11,7 @@ const projectSlug = "pay-management-system";
 
 export default async function HomePage() {
   const [posts, projects] = await Promise.all([getPublishedPublicPosts(), getPublicProjects()]);
-  const note = posts?.find(post => post.slug === writingSlug);
+  const note = posts?.find(post => post.slug === writingSlug && post.status === "published");
   const project = projects?.find(item => item.slug === projectSlug);
 
   return (

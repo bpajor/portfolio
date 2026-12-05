@@ -4,18 +4,18 @@ import { notFound } from "next/navigation";
 import { PageIntro, SectionHead, SiteFrame } from "../../_components/site-frame";
 import { JsonLd, breadcrumbJsonLd, pageMetadata, projectJsonLd } from "../../seo";
 import { publicProjectToSeoProject } from "../project-model";
-import { electionSlug, paymentSlug, personalProjects, projectPresentation, siteCase, siteSlug } from "../project-presentation";
+import { electionSlug, paymentSlug, personalProjects, projectPresentation } from "../project-presentation";
 import { PaymentSummary, ProjectCard } from "../project-visuals";
 import { SwaggerGallery } from "../swagger-gallery";
 import { getPublicProject, getPublicProjects, getSeoProjects } from "../server-projects";
 
 export async function generateStaticParams() {
   const projects = await getSeoProjects();
-  return [...new Set([siteSlug, ...projects.map(({ slug }) => slug)])].map((slug) => ({ slug }));
+  return [...new Set(projects.map(({ slug }) => slug))].map((slug) => ({ slug }));
 }
 
 async function getDetails(slug: string) {
-  return slug === siteSlug ? siteCase : getPublicProject(slug);
+  return getPublicProject(slug);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -44,15 +44,17 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       <div className="case-grid">
         <div>
           {slug === electionSlug ? <SwaggerGallery /> : slug === paymentSlug ? <PaymentSummary /> :
-            <div className="site-note"><strong>{slug === siteSlug ? "Web, publishing and public data" : view.category}</strong>
+            <div className="site-note"><strong>{view.category}</strong>
               <p className="small">{project.description}</p></div>}
         </div>
         <dl className="case-meta">
           <div><dt>ROLE</dt><dd>{view.role}</dd></div>
           {view.stack.length > 0 && <div><dt>STACK</dt><dd>{view.stack.join(" · ")}</dd></div>}
           {view.notes && <div><dt>PROJECT NOTES</dt><dd>{view.notes}</dd></div>}
-          {slug !== paymentSlug && project.repoUrl && <div><dt>LINKS</dt><dd><a className="textlink" href={project.repoUrl}>View source →</a>
-            {project.demoUrl && <> · <a className="textlink" href={project.demoUrl}>Demo →</a></>}
+          {(project.repoUrl || project.demoUrl) && <div><dt>LINKS</dt><dd>
+            {project.repoUrl && <a className="textlink" href={project.repoUrl}>View source →</a>}
+            {project.repoUrl && project.demoUrl && " · "}
+            {project.demoUrl && <a className="textlink" href={project.demoUrl}>Demo →</a>}
           </dd></div>}
         </dl>
       </div>
