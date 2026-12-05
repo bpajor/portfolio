@@ -28,9 +28,9 @@ export default async function BlogPage() {
         ])}
       />
       <PageIntro
-        eyebrow="Writing"
-        title="Technical writing as an engineering notebook."
-        body="Notes on backend architecture, GCP operations, LLM systems, and the process of building this portfolio as a small but real production platform."
+        eyebrow="WRITING / INDEX"
+        title="Engineering notes"
+        body="How I think through a system before and after it ships."
       />
 
       <BlogList initialPosts={posts} />
