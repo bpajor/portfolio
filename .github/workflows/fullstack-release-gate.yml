@@ -1,0 +1,63 @@
+name: Full-stack release gate
+on:
+  pull_request:
+    paths:
+      - apps/web/**
+      - apps/api/**
+      - apps/mcp/**
+      - db/**
+      - scripts/ci/**
+      - compose.dev.yml
+      - package.json
+      - package-lock.json
+      - .github/workflows/fullstack-release-gate.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fullstack-release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    if: github.repository == 'bpajor/portfolio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: |
+            apps/api/go.sum
+            apps/mcp/go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Start isolated database
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -f compose.dev.yml up -d --wait --wait-timeout 60 postgres
+          for migration in db/migrations/[0-9]*.sql; do
+            grep -q '^-- +goose Up' "$migration"
+            grep -q '^-- +goose Down' "$migration"
+            sed '/^-- +goose Down/,$d' "$migration" | sed '/^-- +goose Up/d' |
+              docker compose -f compose.dev.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U portfolio -d portfolio
+          done
+      - name: Browser, admin and public publish flow
+        run: bash scripts/ci/fullstack-browser.sh
+      - name: PostgreSQL-backed MCP tests
+        working-directory: apps/mcp
+        env:
+          MCP_INTEGRATION_DATABASE_URL: postgres://portfolio:portfolio@127.0.0.1:55432/portfolio?sslmode=disable
+        run: go test ./internal/server -run '^TestSQLStoreIntegration$' -count=1
+      - name: Remove disposable CI database
+        if: always()
+        run: docker compose -f compose.dev.yml down -v
