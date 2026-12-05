@@ -1,0 +1,71 @@
+name: Deploy static portfolio to Cloudflare sandbox
+on:
+  push:
+    branches: [cloudflare-staging-release]
+    paths:
+      - '.github/workflows/cloudflare-sandbox-release.yml'
+      - 'deploy/cloudflare-sandbox/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-sandbox-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'bpajor/portfolio' && github.ref == 'refs/heads/cloudflare-staging-release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: cloudflare-staging
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Verify the approved staging package
+        shell: bash
+        run: |
+          echo '875f9fa92f15dbbaa2370640ec0170a4967d4df3fecd12a8ca23b50918d93d92  deploy/cloudflare-sandbox/site.zip' | sha256sum --check
+          mkdir "$RUNNER_TEMP/portfolio-site"
+          unzip -q deploy/cloudflare-sandbox/site.zip -d "$RUNNER_TEMP/portfolio-site"
+          cd "$RUNNER_TEMP/portfolio-site"
+          grep -Fq 'X-Robots-Tag: noindex, nofollow' _headers
+          grep -Fq 'Disallow: /' robots.txt
+          grep -Fq 'name="robots" content="noindex, nofollow"' index.html
+          test ! -e _worker.js && test ! -e functions
+      - name: Install pinned deployment tool without credentials
+        shell: bash
+        working-directory: deploy/cloudflare-sandbox/toolchain
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/wrangler --version | grep -Fx '4.168.0'
+      - name: Deploy only to the isolated Pages project
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_SANDBOX_ACCOUNT_ID }}
+        run: |
+          project=bpajor-portfolio-sandbox-v2
+          branch=cloudflare-staging-release
+          test -n "$CLOUDFLARE_API_TOKEN"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          actual="$(printf %s "$CLOUDFLARE_ACCOUNT_ID" | sha256sum | cut -d ' ' -f 1)"
+          [[ "$actual" == "3058d9843fa492666e6adc9410e74fdbd433ca78509da44eb19260a161b19a3c" ]] || { echo "Refusing an account other than bpajor-sandbox." >&2; exit 1; }
+          wrangler="$GITHUB_WORKSPACE/deploy/cloudflare-sandbox/toolchain/node_modules/.bin/wrangler"
+          cd "$RUNNER_TEMP"
+          status="$(curl --silent --show-error --max-time 25 -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$project")"
+          case "$status" in
+            200) ;;
+            404) "$wrangler" pages project create "$project" --production-branch "$branch" ;;
+            *) echo "Cloudflare Pages lookup failed (HTTP $status). No deployment attempted." >&2; exit 1 ;;
+          esac
+          "$wrangler" pages deploy "$RUNNER_TEMP/portfolio-site" --project-name "$project" --branch "$branch"
