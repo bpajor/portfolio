@@ -100,7 +100,7 @@ admin_token="$(jq -er '.token | strings | select(length > 0)' "$tmp/mcp-admin.js
 revocation_id="$(jq -er '.id | strings | select(length > 0)' "$tmp/mcp-read.json")"
 (
   cd apps/mcp
-  MCP_SMOKE_BASE_URL="$base" MCP_SMOKE_ORIGIN="$base" MCP_SMOKE_READ_TOKEN="$read_token" MCP_SMOKE_ADMIN_TOKEN="$admin_token" go run ./cmd/mcp-smoke
+  MCP_SMOKE_DISPOSABLE_WRITE_GATE=1 MCP_SMOKE_BASE_URL="$base" MCP_SMOKE_ORIGIN="$base" MCP_SMOKE_READ_TOKEN="$read_token" MCP_SMOKE_ADMIN_TOKEN="$admin_token" go run ./cmd/mcp-smoke
 )
 curl --silent --fail --max-time 10 --cookie "$tmp/cookies" --output /dev/null \
   --header "Origin: $base" --request DELETE "$base/api/admin/mcp/tokens/$revocation_id"
