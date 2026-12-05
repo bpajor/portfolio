@@ -19,9 +19,9 @@ export function countFeaturedProjects(projects: Array<Pick<AdminProject, "isFeat
 }
 
 export function AdminStats() {
-  const [publishedPostsCount, setPublishedPostsCount] = useState<number | null>(null);
-  const [featuredProjectsCount, setFeaturedProjectsCount] = useState<number | null>(null);
-  const [pendingCommentsCount, setPendingCommentsCount] = useState<number | null>(null);
+  const [publishedPostsCount, setPublishedPostsCount] = useState<number | "unavailable" | null>(null);
+  const [featuredProjectsCount, setFeaturedProjectsCount] = useState<number | "unavailable" | null>(null);
+  const [pendingCommentsCount, setPendingCommentsCount] = useState<number | "unavailable" | null>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -40,7 +40,7 @@ export function AdminStats() {
       })
       .catch(() => {
         if (!ignore) {
-          setPublishedPostsCount(0);
+          setPublishedPostsCount("unavailable");
         }
       });
 
@@ -66,7 +66,7 @@ export function AdminStats() {
       })
       .catch(() => {
         if (!ignore) {
-          setFeaturedProjectsCount(0);
+          setFeaturedProjectsCount("unavailable");
         }
       });
 
@@ -92,7 +92,7 @@ export function AdminStats() {
       })
       .catch(() => {
         if (!ignore) {
-          setPendingCommentsCount(0);
+          setPendingCommentsCount("unavailable");
         }
       });
 
@@ -114,7 +114,7 @@ export function AdminStats() {
         return (
           <Panel key={stat.label}>
             <Icon className="admin-metric-icon" size={20} aria-hidden="true" />
-            <p className="mt-2 text-3xl font-semibold text-white">{stat.value}</p>
+            <p className={stat.value === "unavailable" ? "mt-2 text-sm font-semibold admin-muted" : "mt-2 text-3xl font-semibold text-white"}>{stat.value === "unavailable" ? "Unavailable" : stat.value}</p>
             <p className="mt-1 text-sm text-slate-400">{stat.label}</p>
           </Panel>
         );
