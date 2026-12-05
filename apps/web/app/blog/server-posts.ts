@@ -2,7 +2,9 @@ import { posts as staticPosts } from "../site-data";
 import { PublicPost, SeoBlogPost, blogPostToPublicPost, publicPostToBlogPost, staticPostToPublicPost } from "./blog-model";
 
 const fallbackPublicPosts = staticPosts.map(staticPostToPublicPost);
-const fallbackSeoPosts = fallbackPublicPosts.map(publicPostToBlogPost);
+export function browserWritingFixtures() {
+  return allowLocalPublicFixtures() ? [...fallbackPublicPosts].reverse() : null;
+}
 
 function trimSlashes(value: string) {
   return value.replace(/^\/+|\/+$/g, "");
@@ -24,7 +26,7 @@ export function serverApiUrl(path: string) {
   return `${base.replace(/\/+$/, "")}/${trimSlashes(path)}`;
 }
 
-export function useLocalPublicFixtures() {
+export function allowLocalPublicFixtures() {
   // A configured content API is authoritative, including when a previously public item disappears.
   return !process.env.API_INTERNAL_BASE_URL && !process.env.SERVER_API_BASE_URL && !process.env.NEXT_PUBLIC_API_BASE_URL;
 }
@@ -51,7 +53,7 @@ export async function getPublishedPublicPosts(options: { fallbackToStatic?: bool
   if (apiPosts) {
     return apiPosts.filter(post => post.status === "published");
   }
-  return options.fallbackToStatic === false || !useLocalPublicFixtures() ? null : fallbackPublicPosts;
+  return options.fallbackToStatic === false || !allowLocalPublicFixtures() ? null : fallbackPublicPosts;
 }
 
 export async function getPublishedSeoPosts(): Promise<SeoBlogPost[]> {
@@ -64,7 +66,7 @@ export async function getPublishedPublicPost(slug: string): Promise<PublicPost |
   if (apiPost) {
     return apiPost.status === "published" ? apiPost : null;
   }
-  if (!useLocalPublicFixtures()) return null;
+  if (!allowLocalPublicFixtures()) return null;
 
   return fallbackPublicPosts.find((post) => post.slug === slug) ?? null;
 }

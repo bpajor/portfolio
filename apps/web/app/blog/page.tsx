@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageIntro, SiteFrame } from "../_components/site-frame";
 import { JsonLd, breadcrumbJsonLd, pageMetadata } from "../seo";
 import { BlogList } from "./blog-list";
-import { getPublishedPublicPosts } from "./server-posts";
+import { allowLocalPublicFixtures, browserWritingFixtures, getPublishedPublicPosts } from "./server-posts";
 
 const title = "Writing";
 const description =
@@ -33,7 +33,7 @@ export default async function BlogPage() {
         body="How I think through a system before and after it ships."
       />
 
-      <BlogList initialPosts={posts} />
+      <BlogList initialPosts={posts} localFixtures={allowLocalPublicFixtures() ? browserWritingFixtures() : null} />
     </SiteFrame>
   );
 }

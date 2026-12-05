@@ -3,25 +3,32 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiUrl } from "../api-url";
-import { posts as staticPosts } from "../site-data";
-import { type PublicPost, staticPostToPublicPost } from "./blog-model";
-
-const fallbackPosts = [...staticPosts].reverse().map(staticPostToPublicPost);
+import type { PublicPost } from "./blog-model";
 const categories = ["All", "MCP", "Cloud"] as const;
 const month = new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" });
 
-export function BlogList({ initialPosts = null }: { initialPosts?: PublicPost[] | null }) {
-  const [posts, setPosts] = useState(initialPosts);
+export function BlogList({ initialPosts, localFixtures }: { initialPosts: PublicPost[] | null; localFixtures: PublicPost[] | null }) {
+  const [posts, setPosts] = useState<PublicPost[] | null>(initialPosts);
+  const [unavailable, setUnavailable] = useState(false);
   const [filter, setFilter] = useState<(typeof categories)[number]>("All");
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(apiUrl("/posts"), { signal: controller.signal })
-      .then(async (response) => response.ok ? (await response.json()) as PublicPost[] : initialPosts ?? fallbackPosts)
-      .then((items) => { if (!controller.signal.aborted) setPosts(items); })
-      .catch(() => { if (!controller.signal.aborted) setPosts(initialPosts ?? fallbackPosts); });
+    function receive(items: PublicPost[] | null) {
+      if (controller.signal.aborted) return;
+      setPosts(items);
+      setUnavailable(items === null);
+    }
+    fetch(apiUrl("/posts"), { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) return localFixtures;
+        const items = (await response.json()) as PublicPost[];
+        return items.filter(post => post.status === "published");
+      })
+      .then(receive)
+      .catch(() => receive(localFixtures));
     return () => controller.abort();
-  }, [initialPosts]);
+  }, [localFixtures]);
 
   const shown = posts?.filter((post) => filter === "All" || post.tags.some((tag) =>
     filter === "MCP" ? /mcp/i.test(tag) : /cloud|gcp|kubernetes|infrastructure/i.test(tag)
@@ -32,7 +39,7 @@ export function BlogList({ initialPosts = null }: { initialPosts?: PublicPost[] 
       <div className="subnav" role="group" aria-label="Filter articles">
         {categories.map((category) => <button key={category} type="button" aria-pressed={category === filter} onClick={() => setFilter(category)}>{category}</button>)}
       </div>
-      {!shown ? <p className="site-note small" role="status">Loading writing…</p> :
+      {!shown ? <p className="site-note small" role="status">{unavailable ? "Writing is temporarily unavailable." : "Loading writing…"}</p> :
         shown.length === 0 ? <p className="site-note small" role="status">{filter === "All" ? "No writing published yet." : `No ${filter} articles yet.`}</p> :
           <div className="rows">
             {shown.map((post) => {

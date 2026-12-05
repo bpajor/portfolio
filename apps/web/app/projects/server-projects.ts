@@ -1,5 +1,5 @@
 import { projects as staticProjects } from "../site-data";
-import { fetchPublicJson, useLocalPublicFixtures } from "../blog/server-posts";
+import { fetchPublicJson, allowLocalPublicFixtures } from "../blog/server-posts";
 import { PublicProject, SeoProject, publicProjectToSeoProject, staticProjectToPublicProject } from "./project-model";
 
 const fallbackPublicProjects = staticProjects.map(staticProjectToPublicProject);
@@ -9,7 +9,7 @@ export async function getPublicProjects(options: { fallbackToStatic?: boolean } 
   if (apiProjects) {
     return apiProjects;
   }
-  return options.fallbackToStatic === false || !useLocalPublicFixtures() ? null : fallbackPublicProjects;
+  return options.fallbackToStatic === false || !allowLocalPublicFixtures() ? null : fallbackPublicProjects;
 }
 
 export async function getPublicProject(slug: string): Promise<PublicProject | null> {
@@ -18,7 +18,7 @@ export async function getPublicProject(slug: string): Promise<PublicProject | nu
     return apiProject;
   }
 
-  if (!useLocalPublicFixtures()) return null;
+  if (!allowLocalPublicFixtures()) return null;
 
   return fallbackPublicProjects.find((project) => project.slug === slug) ?? null;
 }
